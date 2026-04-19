@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="description" content="AI-powered waste classification system using neural networks. Identify and sort trash into Hazardous, Non-Recyclable, Organic, and Recyclable categories in real-time using your camera." />
+    <meta name="keywords" content="waste classification, AI trash sorting, recycling, neural network, computer vision, environment" />
+    <meta name="theme-color" content="#0A0E17" />
+    <title>TrashSortAI — Intelligent Waste Classification</title>
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+    <!-- App Styles -->
+    <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+    <!-- ═══ Background Particles ═══ -->
+    <div class="bg-particles" id="bgParticles" aria-hidden="true"></div>
+
+    <!-- ═══ Onboarding Overlay ═══ -->
+    <div class="onboarding-overlay" id="onboardingOverlay">
+        <div class="onboarding-card">
+            <div class="onboarding-icon">🤖</div>
+            <h1>TrashSortAI</h1>
+            <p class="onboarding-subtitle">Intelligent Waste Classification</p>
+            <div class="onboarding-steps">
+                <div class="onboarding-step">
+                    <span class="step-number">1</span>
+                    <span class="step-text">Point your camera at waste</span>
+                </div>
+                <div class="onboarding-step">
+                    <span class="step-number">2</span>
+                    <span class="step-text">Capture &amp; classify instantly</span>
+                </div>
+                <div class="onboarding-step">
+                    <span class="step-number">3</span>
+                    <span class="step-text">Build your sorted dataset</span>
+                </div>
+            </div>
+            <div class="onboarding-categories">
+                <span class="cat-pill hazardous">☣️ Hazardous</span>
+                <span class="cat-pill non-recyclable">🚫 Non-Recyclable</span>
+                <span class="cat-pill organic">🌿 Organic</span>
+                <span class="cat-pill recyclable">♻️ Recyclable</span>
+            </div>
+            <button class="btn-primary" id="btnStartApp" aria-label="Start using the application">
+                Get Started
+            </button>
+        </div>
+    </div>
+
+    <!-- ═══ Toast Container ═══ -->
+    <div class="toast-container" id="toastContainer" role="alert" aria-live="polite"></div>
+
+    <!-- ═══ Main Application ═══ -->
+    <div class="app-container" id="appContainer">
+        
+        <!-- ─── Header ─── -->
+        <header class="app-header" id="appHeader">
+            <div class="header-brand">
+                <span class="brand-icon">🤖</span>
+                <h1 class="brand-title">TrashSort<span class="accent">AI</span></h1>
+            </div>
+            <div class="header-status">
+                <div class="model-status" id="modelStatus" title="Model status">
+                    <span class="status-dot"></span>
+                    <span class="status-text">Loading…</span>
+                </div>
+            </div>
+            <nav class="header-nav" role="navigation" aria-label="Main navigation">
+                <button class="nav-btn active" data-view="camera" id="navCamera" aria-label="Camera view">
+                    <span class="nav-icon">📷</span>
+                    <span class="nav-label">Camera</span>
+                </button>
+                <button class="nav-btn" data-view="dashboard" id="navDashboard" aria-label="Dashboard view">
+                    <span class="nav-icon">📊</span>
+                    <span class="nav-label">Dashboard</span>
+                </button>
+                <button class="nav-btn" data-view="gallery" id="navGallery" aria-label="Gallery view">
+                    <span class="nav-icon">🖼️</span>
+                    <span class="nav-label">Gallery</span>
+                </button>
+            </nav>
+        </header>
+
+        <!-- ─── Main Content Area ─── -->
+        <main class="main-content" id="mainContent">
+
+            <!-- ═══ CAMERA VIEW ═══ -->
+            <section class="view-panel active" id="viewCamera" aria-label="Camera and classification">
+                <div class="camera-layout">
+                    
+                    <!-- Camera Feed -->
+                    <div class="camera-section">
+                        <div class="camera-wrapper" id="cameraWrapper">
+                            <video id="cameraFeed" autoplay playsinline muted aria-label="Live camera feed"></video>
+                            <canvas id="captureCanvas" style="display:none;"></canvas>
+                            
+                            <!-- Scanning overlay animation -->
+                            <div class="scan-overlay" id="scanOverlay">
+                                <div class="scan-line"></div>
+                                <div class="scan-corners">
+                                    <span class="corner tl"></span>
+                                    <span class="corner tr"></span>
+                                    <span class="corner bl"></span>
+                                    <span class="corner br"></span>
+                                </div>
+                            </div>
+                            
+                            <!-- Camera placeholder when no camera -->
+                            <div class="camera-placeholder" id="cameraPlaceholder">
+                                <span class="placeholder-icon">📷</span>
+                                <p>Camera not available</p>
+                                <button class="btn-secondary" id="btnRetryCamera">Retry</button>
+                                <p class="placeholder-hint">Or upload an image below</p>
+                            </div>
+                        </div>
+
+                        <!-- Camera Controls -->
+                        <div class="camera-controls">
+                            <button class="btn-icon" id="btnFlipCamera" title="Switch camera" aria-label="Switch camera">
+                                🔄
+                            </button>
+                            <button class="btn-capture" id="btnCapture" title="Capture & classify" aria-label="Capture photo">
+                                <span class="capture-ring"></span>
+                                <span class="capture-dot"></span>
+                            </button>
+                            <label class="btn-icon" id="btnUpload" title="Upload image" aria-label="Upload image">
+                                📁
+                                <input type="file" id="fileInput" accept="image/*" style="display:none;" />
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Result Panel -->
+                    <div class="result-section">
+                        <!-- Empty state -->
+                        <div class="result-empty" id="resultEmpty">
+                            <div class="empty-icon">🎯</div>
+                            <h3>Ready to Classify</h3>
+                            <p>Capture or upload an image to identify the waste type</p>
+                        </div>
+
+                        <!-- Loading state -->
+                        <div class="result-loading hidden" id="resultLoading">
+                            <div class="neural-spinner">
+                                <div class="spinner-ring r1"></div>
+                                <div class="spinner-ring r2"></div>
+                                <div class="spinner-ring r3"></div>
+                                <span class="spinner-brain">🧠</span>
+                            </div>
+                            <p class="loading-text">Analyzing waste…</p>
+                        </div>
+
+                        <!-- Result card -->
+                        <div class="result-card hidden" id="resultCard">
+                            <div class="result-header" id="resultHeader">
+                                <span class="result-icon" id="resultIcon">♻️</span>
+                                <div>
+                                    <h2 class="result-category" id="resultCategory">Recyclable</h2>
+                                    <p class="result-description" id="resultDescription"></p>
+                                </div>
+                            </div>
+
+                            <div class="confidence-section">
+                                <div class="confidence-bar-wrapper">
+                                    <div class="confidence-bar" id="confidenceBar">
+                                        <div class="confidence-fill" id="confidenceFill"></div>
+                                    </div>
+                                    <span class="confidence-value" id="confidenceValue">0%</span>
+                                </div>
+                                <p class="confidence-label" id="confidenceLabel">Confidence</p>
+                            </div>
+
+                            <!-- All scores breakdown -->
+                            <div class="scores-breakdown" id="scoresBreakdown">
+                                <!-- Dynamically populated -->
+                            </div>
+
+                            <!-- Subcategories -->
+                            <div class="subcategories" id="subcategoriesSection">
+                                <h4>Possible Types</h4>
+                                <div class="subcategory-list" id="subcategoryList">
+                                    <!-- Dynamically populated -->
+                                </div>
+                            </div>
+
+                            <!-- Action buttons -->
+                            <div class="result-actions">
+                                <button class="btn-save" id="btnSaveResult" aria-label="Save to sorted dataset">
+                                    ✅ Save to Dataset
+                                </button>
+                                <div class="correction-row">
+                                    <label for="correctionSelect">Correct category:</label>
+                                    <select id="correctionSelect" aria-label="Correct the classification">
+                                        <option value="">— No correction —</option>
+                                        <option value="Hazardous">☣️ Hazardous</option>
+                                        <option value="Non-Recyclable">🚫 Non-Recyclable</option>
+                                        <option value="Organic">🌿 Organic</option>
+                                        <option value="Recyclable">♻️ Recyclable</option>
+                                    </select>
+                                </div>
+                                <button class="btn-retake" id="btnRetake" aria-label="Retake photo">
+                                    🔄 Retake
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Recent History (sidebar) -->
+                        <div class="recent-history" id="recentHistory">
+                            <h3 class="section-title">Recent</h3>
+                            <div class="history-list" id="historyList">
+                                <p class="history-empty">No classifications yet</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ═══ DASHBOARD VIEW ═══ -->
+            <section class="view-panel" id="viewDashboard" aria-label="Statistics dashboard">
+                <div class="dashboard-layout">
+                    <h2 class="view-title">📊 Dataset Dashboard</h2>
+                    
+                    <!-- Stats Cards Row -->
+                    <div class="stats-row" id="statsRow">
+                        <div class="stat-card total">
+                            <div class="stat-value" id="statTotal">0</div>
+                            <div class="stat-label">Total Sorted</div>
+                        </div>
+                        <div class="stat-card hazardous">
+                            <div class="stat-icon">☣️</div>
+                            <div class="stat-value" id="statHazardous">0</div>
+                            <div class="stat-label">Hazardous</div>
+                        </div>
+                        <div class="stat-card non-recyclable">
+                            <div class="stat-icon">🚫</div>
+                            <div class="stat-value" id="statNonRecyclable">0</div>
+                            <div class="stat-label">Non-Recyclable</div>
+                        </div>
+                        <div class="stat-card organic">
+                            <div class="stat-icon">🌿</div>
+                            <div class="stat-value" id="statOrganic">0</div>
+                            <div class="stat-label">Organic</div>
+                        </div>
+                        <div class="stat-card recyclable">
+                            <div class="stat-icon">♻️</div>
+                            <div class="stat-value" id="statRecyclable">0</div>
+                            <div class="stat-label">Recyclable</div>
+                        </div>
+                    </div>
+
+                    <!-- Charts Row -->
+                    <div class="charts-row">
+                        <div class="chart-card">
+                            <h3>Category Distribution</h3>
+                            <div class="chart-container">
+                                <canvas id="pieChart"></canvas>
+                            </div>
+                        </div>
+                        <div class="chart-card">
+                            <h3>Items per Category</h3>
+                            <div class="chart-container">
+                                <canvas id="barChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Model Info -->
+                    <div class="model-info-card" id="modelInfoCard">
+                        <h3>🧠 Model Information</h3>
+                        <div class="model-info-grid" id="modelInfoGrid">
+                            <div class="info-item">
+                                <span class="info-label">Status</span>
+                                <span class="info-value" id="infoStatus">—</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Parameters</span>
+                                <span class="info-value" id="infoParams">—</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Input Shape</span>
+                                <span class="info-value" id="infoInput">—</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Confidence Threshold</span>
+                                <span class="info-value" id="infoThreshold">—</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ═══ GALLERY VIEW ═══ -->
+            <section class="view-panel" id="viewGallery" aria-label="Sorted dataset gallery">
+                <div class="gallery-layout">
+                    <h2 class="view-title">🖼️ Sorted Dataset Gallery</h2>
+
+                    <!-- Category Tabs -->
+                    <div class="gallery-tabs" id="galleryTabs" role="tablist">
+                        <button class="gallery-tab active" data-category="Hazardous" role="tab" aria-selected="true">
+                            <span class="tab-dot hazardous-dot"></span>
+                            ☣️ Hazardous
+                        </button>
+                        <button class="gallery-tab" data-category="Non-Recyclable" role="tab" aria-selected="false">
+                            <span class="tab-dot non-recyclable-dot"></span>
+                            🚫 Non-Recyclable
+                        </button>
+                        <button class="gallery-tab" data-category="Organic" role="tab" aria-selected="false">
+                            <span class="tab-dot organic-dot"></span>
+                            🌿 Organic
+                        </button>
+                        <button class="gallery-tab" data-category="Recyclable" role="tab" aria-selected="false">
+                            <span class="tab-dot recyclable-dot"></span>
+                            ♻️ Recyclable
+                        </button>
+                    </div>
+
+                    <!-- Gallery Grid -->
+                    <div class="gallery-grid" id="galleryGrid">
+                        <div class="gallery-empty" id="galleryEmpty">
+                            <span class="empty-icon">📭</span>
+                            <p>No images sorted into this category yet</p>
+                            <p class="hint">Use the camera to classify and save waste images</p>
+                        </div>
+                    </div>
+
+                    <!-- Pagination -->
+                    <div class="gallery-pagination" id="galleryPagination">
+                        <button class="btn-page" id="btnPrevPage" aria-label="Previous page">← Prev</button>
+                        <span class="page-info" id="pageInfo">Page 1 of 1</span>
+                        <button class="btn-page" id="btnNextPage" aria-label="Next page">Next →</button>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- ═══ Scripts ═══ -->
+    <script src="/static/js/camera.js"></script>
+    <script src="/static/js/classifier.js"></script>
+    <script src="/static/js/dashboard.js"></script>
+    <script src="/static/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+{
+  "Hazardous": 0,
+  "Non-Recyclable": 1,
+  "Organic": 2,
+  "Recyclable": 3
+}
